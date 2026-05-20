@@ -1,0 +1,1467 @@
+<!DOCTYPE html>
+<html lang="th" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Barista Coffee Extraction Yield & Flow Rate Engine</title>
+  <meta name="theme-color" content="#622B14">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <!-- Tailwind CSS CDN พร้อมเปิดใช้งาน Class-based Dark Mode -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Prompt & Inter เพื่อความสวยงามพรีเมียม -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- ตั้งค่าโทนสีพิเศษตามพาเลทบาริสต้าที่ส่งมา -->
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            espresso: {
+              dark: '#622B14',  // สีน้ำตาลเอสเพรสโซเข้มลึก
+              warm: '#995F2F',  // สีคาราเมลอบอุ่น
+              olive: '#978F66', // สีเขียวมะกอกวินเทจ
+              cream: '#E4D6A9', // สีครีมนมบาริสต้าละมุน
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', 'Prompt', sans-serif;
+    }
+    input::-webkit-outer-spin-button,
+    input::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type=number] {
+      -moz-appearance: textfield;
+    }
+  </style>
+</head>
+<body class="bg-stone-50 dark:bg-neutral-950 text-stone-900 dark:text-neutral-100 min-h-screen flex flex-col items-center justify-start p-4 pb-12 transition-colors duration-300 selection:bg-espresso-cream selection:text-neutral-950">
+
+  <!-- ตัวเลือกเปลี่ยนสไตล์ Light / Dark (ธีมร้านกาแฟมินิมอล) -->
+  <div class="w-full max-w-md flex justify-end mb-2">
+    <button id="themeToggle" onclick="toggleTheme()" class="px-3 py-1.5 rounded-xl bg-white dark:bg-neutral-900 border border-stone-200 dark:border-neutral-850 text-stone-800 dark:text-neutral-200 hover:scale-105 active:scale-95 transition-all text-xs flex items-center gap-1.5 shadow-sm">
+      <span id="themeToggleIcon">☀️</span> <span id="themeToggleText" class="font-bold uppercase tracking-wider">Light Mode</span>
+    </button>
+  </div>
+
+  <!-- Main Container -->
+  <main class="w-full max-w-md flex flex-col gap-4">
+    
+    <!-- ส่วนหัวแอปพลิเคชัน -->
+    <header class="flex items-center justify-between border-b border-stone-200 dark:border-neutral-850 pb-4">
+      <div class="flex items-center gap-2.5">
+        <span class="p-1.5 bg-espresso-dark/10 dark:bg-espresso-dark/20 rounded-xl border border-espresso-dark/20 dark:border-espresso-dark/40 shadow-inner">
+          <img src="icon-192.png" alt="Logo" class="w-7 h-7 rounded-lg object-contain">
+        </span>
+        <div>
+          <h1 class="text-lg font-bold tracking-wide text-espresso-dark dark:text-espresso-cream flex items-center gap-1">
+            BREW ENGINE PRO ☕✨
+          </h1>
+          <p class="text-xs text-stone-500 dark:text-neutral-400 font-medium">Refractometer & Flow Smart Companion ⏱️</p>
+        </div>
+      </div>
+      <span class="text-[10px] uppercase font-bold px-2.5 py-1 rounded bg-espresso-dark text-espresso-cream border border-espresso-warm/30 tracking-widest font-mono">FLOW v4.3 🚀</span>
+    </header>
+
+    <!-- แท็บเปลี่ยนหน้าหลัก (ปรับเป็น 4 คอลัมน์ให้รับกับเมนู Donate ใหม่) -->
+    <nav class="grid grid-cols-4 bg-stone-200/60 dark:bg-neutral-900 p-1 rounded-xl border border-stone-300/40 dark:border-neutral-800">
+      <button id="btnTabCalc" onclick="switchTab('calc')" class="text-[10px] py-2.5 px-0.5 rounded-lg font-bold tracking-tight transition-all bg-white dark:bg-neutral-950 border border-stone-300 dark:border-neutral-800 text-espresso-dark dark:text-espresso-cream shadow-sm">
+        🧮 คำนวณ
+      </button>
+      <button id="btnTabEsp" onclick="switchTab('esp')" class="text-[10px] py-2.5 px-0.5 rounded-lg font-bold tracking-tight text-stone-500 dark:text-neutral-400 hover:text-stone-900 dark:hover:text-neutral-200 transition-all">
+        ☕ เอสฯ
+      </button>
+      <button id="btnTabDrip" onclick="switchTab('drip')" class="text-[10px] py-2.5 px-0.5 rounded-lg font-bold tracking-tight text-stone-500 dark:text-neutral-400 hover:text-stone-900 dark:hover:text-neutral-200 transition-all">
+        💧 ดริป
+      </button>
+      <button id="btnTabDonate" onclick="switchTab('donate')" class="text-[10px] py-2.5 px-0.5 rounded-lg font-bold tracking-tight text-stone-500 dark:text-neutral-400 hover:text-stone-900 dark:hover:text-neutral-200 transition-all">
+        🎁 เปย์บาร์
+      </button>
+    </nav>
+
+    <!-- แท็บ 1: เครื่องคำนวณ & กราฟควบคุมผลสัมฤทธิ์ -->
+    <div id="sectionCalc" class="flex flex-col gap-4">
+
+      <!-- การ์ดตัวแปรหลักของการสกัด -->
+      <section class="bg-white dark:bg-neutral-900 border border-stone-200 dark:border-neutral-850 rounded-2xl p-5 shadow-sm dark:shadow-2xl flex flex-col gap-4 transition-colors">
+        
+        <!-- วิธีชง และ ระดับการคั่ว -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-stone-500 dark:text-neutral-400 mb-1.5 uppercase tracking-wider">🛠️ Brew Method</label>
+            <select id="brewMethod" class="w-full bg-stone-100 dark:bg-neutral-950 border border-stone-200 dark:border-neutral-800 rounded-xl px-3 py-2.5 text-xs text-stone-900 dark:text-neutral-100 focus:outline-none focus:border-espresso-warm transition-colors">
+              <option value="Espresso" selected>Espresso (เอสเพรสโซ)</option>
+              <option value="Filter">Filter (ฟิลเตอร์/ดริป)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-stone-500 dark:text-neutral-400 mb-1.5 uppercase tracking-wider">🔥 Roast Level</label>
+            <select id="roastLevel" onchange="syncRoast(this.value)" class="w-full bg-stone-100 dark:bg-neutral-950 border border-stone-200 dark:border-neutral-800 rounded-xl px-3 py-2.5 text-xs text-stone-900 dark:text-neutral-100 focus:outline-none focus:border-espresso-warm transition-colors">
+              <option value="Light" selected>Light (คั่วอ่อน)</option>
+              <option value="Medium">Medium (คั่วกลาง)</option>
+              <option value="Dark">Dark (คั่วเข้ม)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- ปริมาณผงกาแฟ, ปริมาณน้ำ, และเวลาสกัด -->
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-[10px] font-semibold text-stone-500 dark:text-neutral-400 mb-1.5 uppercase tracking-wider">⚖️ Dose (ผง)</label>
+            <div class="relative">
+              <input type="number" id="dose" placeholder="0.0" step="0.1" min="1" class="w-full bg-stone-100 dark:bg-neutral-950 border border-stone-200 dark:border-neutral-800 rounded-xl pl-2.5 pr-6 py-2.5 text-xs text-stone-900 dark:text-neutral-100 focus:outline-none focus:border-espresso-warm transition-colors">
+              <span class="absolute right-2 top-2.5 text-[10px] text-stone-500 dark:text-neutral-500 font-medium">g</span>
+            </div>
+          </div>
+          <div>
+            <label class="block text-[10px] font-semibold text-stone-500 dark:text-neutral-400 mb-1.5 uppercase tracking-wider">💧 Yield (น้ำ)</label>
+            <div class="relative">
+              <input type="number" id="yield" placeholder="0.0" step="0.1" min="1" class="w-full bg-stone-100 dark:bg-neutral-950 border border-stone-200 dark:border-neutral-800 rounded-xl pl-2.5 pr-6 py-2.5 text-xs text-stone-900 dark:text-neutral-100 focus:outline-none focus:border-espresso-warm transition-colors">
+              <span class="absolute right-2 top-2.5 text-[10px] text-stone-500 dark:text-neutral-500 font-medium">g</span>
+            </div>
+          </div>
+          <div>
+            <label class="block text-[10px] font-semibold text-espresso-warm dark:text-espresso-cream/90 mb-1.5 uppercase tracking-wider">⏱️ Time (วิ)</label>
+            <div class="relative">
+              <input type="number" id="brewTime" placeholder="ไม่ระบุ" step="1" min="0" class="w-full bg-stone-100 dark:bg-neutral-950 border border-stone-200 dark:border-espresso-dark/50 rounded-xl pl-2.5 pr-6 py-2.5 text-xs text-stone-900 dark:text-neutral-100 focus:outline-none focus:border-espresso-warm transition-colors placeholder-stone-400 dark:placeholder-neutral-600">
+              <span class="absolute right-2 top-2.5 text-[10px] text-espresso-warm font-medium">s</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- ตัวเลือกประเภทความเข้มข้น -->
+        <div>
+          <label class="block text-xs font-semibold text-stone-500 dark:text-neutral-400 mb-2 uppercase tracking-wider">🔬 Concentration Mode</label>
+          <div class="grid grid-cols-2 bg-stone-100 dark:bg-neutral-950 p-1 rounded-xl border border-stone-200 dark:border-neutral-800">
+            <button id="btnTds" onclick="setMode('tds')" class="text-xs py-2 px-3 rounded-lg font-semibold tracking-wide transition-all bg-espresso-warm text-white shadow-sm">
+              TDS (%) 📊
+            </button>
+            <button id="btnBrix" onclick="setMode('brix')" class="text-xs py-2 px-3 rounded-lg font-semibold tracking-wide text-stone-500 dark:text-neutral-400 hover:text-stone-900 dark:hover:text-neutral-200 transition-all">
+              Brix (°Bx) 🧪
+            </button>
+          </div>
+        </div>
+
+        <!-- กรอกค่าความเข้มข้น -->
+        <div>
+          <div class="flex justify-between items-center mb-1.5">
+            <label id="lblConcentration" class="block text-xs font-semibold text-stone-500 dark:text-neutral-400 uppercase tracking-wider">TDS Value (เปอร์เซ็นต์ TDS)</label>
+            <span id="brixConvertAlert" class="text-[10px] text-espresso-warm dark:text-espresso-cream font-semibold hidden">⚡ แปลงอัตโนมัติ TDS = Brix * 0.85</span>
+          </div>
+          <div class="relative">
+            <input type="number" id="concentration" placeholder="0.00" step="0.01" min="0" class="w-full bg-stone-100 dark:bg-neutral-950 border border-stone-200 dark:border-neutral-800 rounded-xl pl-3 pr-8 py-2.5 text-sm text-stone-900 dark:text-neutral-100 focus:outline-none focus:border-espresso-warm transition-colors">
+            <span id="lblUnit" class="absolute right-3 top-2.5 text-xs text-stone-500 dark:text-neutral-500 font-medium">%</span>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ส่วนแสดงผลลัพธ์ %EY แบบเรียลไทม์ -->
+      <section id="resultCard" class="bg-white dark:bg-neutral-900 border border-stone-200 dark:border-neutral-800 rounded-2xl p-5 shadow-sm dark:shadow-2xl flex flex-col items-center justify-center relative overflow-hidden transition-all duration-300 min-h-[160px]">
+        
+        <!-- เอฟเฟกต์สีพื้นหลังเรืองแสงตามเกณฑ์ผลสัมฤทธิ์ -->
+        <div id="glowEffect" class="absolute inset-0 bg-espresso-warm/5 filter blur-2xl pointer-events-none transition-all duration-300"></div>
+
+        <!-- สเตตัสเริ่มต้น: ยังไม่ได้กรอกข้อมูลครบ -->
+        <div id="stateEmpty" class="text-center py-6 flex flex-col items-center gap-2">
+          <span class="text-3xl text-stone-400 dark:text-neutral-600 animate-pulse">☕💤</span>
+          <p class="text-sm font-medium text-stone-500 dark:text-neutral-400">กรอกสัดส่วนเพื่อคำนวณสารละลายแช่สกัด</p>
+          <p class="text-xs text-stone-400 dark:text-neutral-600">สัดส่วนสูตรลับดริป/ช็อต รอการแกะรหัสจากเทออยู่!</p>
+        </div>
+
+        <!-- สเตตัสคำนวณผลลัพธ์สำเร็จ -->
+        <div id="stateCalculated" class="w-full flex flex-col items-center hidden">
+          <span class="text-xs uppercase tracking-widest font-bold text-stone-400 dark:text-neutral-400 mb-1">Extraction Yield (%EY) 🧪</span>
+          
+          <div class="flex items-baseline gap-1 relative z-10">
+            <span id="eyResult" class="text-5xl font-black text-espresso-dark dark:text-espresso-cream tracking-tight">0.00</span>
+            <span class="text-xl font-bold text-espresso-warm">%</span>
+          </div>
+
+          <span id="eyBadge" class="mt-3 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider border">
+            -
+          </span>
+
+          <div class="w-full border-t border-stone-100 dark:border-neutral-850 mt-4 pt-3 flex justify-between text-xs text-stone-500 dark:text-neutral-400 px-1">
+            <div>
+              <span>คำนวณด้วย TDS: </span>
+              <strong id="finalTdsText" class="text-espresso-dark dark:text-espresso-cream">0.00%</strong>
+            </div>
+            <div class="text-right flex gap-2">
+              <span id="renderedFlowBadge" class="hidden px-1.5 py-0.5 rounded font-bold text-[10px] uppercase"></span>
+              <span>Ratio: <strong id="ratioText" class="text-espresso-dark dark:text-espresso-cream">1:15</strong></span>
+            </div>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- คอนโทรลชาร์ตแสดงพิกัดสมรรถนะการชง (Coffee Brewing Control Chart) -->
+      <section id="chartCard" class="bg-white dark:bg-neutral-900 border border-stone-200 dark:border-neutral-850 rounded-2xl p-5 shadow-sm dark:shadow-2xl flex flex-col gap-3 hidden transition-colors">
+        <div class="flex items-center justify-between border-b border-stone-100 dark:border-neutral-850 pb-2">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-espresso-dark dark:text-espresso-cream flex items-center gap-1.5">
+            📈 Coffee Brewing Control Chart
+          </h3>
+          <span id="chartModeText" class="text-[10px] px-2 py-0.5 rounded bg-espresso-dark text-espresso-cream border border-espresso-warm/30 font-bold uppercase">
+            Espresso Mode
+          </span>
+        </div>
+        
+        <div class="relative w-full flex justify-center items-center">
+          <canvas id="controlChartCanvas" width="360" height="300" class="max-w-full bg-stone-50 dark:bg-neutral-950 rounded-xl border border-stone-200 border-neutral-850 shadow-inner"></canvas>
+        </div>
+        
+        <div class="flex justify-between text-[10px] text-stone-500 dark:text-neutral-400 px-1">
+          <div class="flex items-center gap-1">
+            <span class="w-2.5 h-2.5 rounded-full bg-espresso-warm"></span>
+            <span>Target Zone (18-22%)</span>
+          </div>
+          <span class="text-stone-400 dark:text-neutral-500">พล็อตพิกัดจริงด้วยจุดวงกลมสีทอง 🌟</span>
+        </div>
+      </section>
+
+      <!-- บอร์ดวิเคราะห์ปัญหากลยุทธ์แก้เกมสไตล์บาริสต้าคราฟต์ -->
+      <section id="troubleCard" class="bg-white dark:bg-neutral-900 border border-stone-200 dark:border-neutral-800 rounded-2xl p-5 shadow-sm dark:shadow-2xl flex flex-col gap-4 hidden transition-colors">
+        
+        <div class="flex items-center justify-between border-b border-stone-100 dark:border-neutral-850 pb-3">
+          <div class="flex items-center gap-2">
+            <span class="text-espresso-warm dark:text-espresso-cream">🎮</span>
+            <h3 class="text-sm font-bold uppercase tracking-wider text-espresso-dark dark:text-espresso-cream">Barista Battle Analyzer</h3>
+          </div>
+          <div class="flex gap-1.5">
+            <span id="flowIndicator" class="text-[10px] font-black px-2 py-0.5 rounded-full bg-stone-100 dark:bg-neutral-950 border border-stone-200 dark:border-neutral-800 hidden">
+              -
+            </span>
+            <span id="roastIndicator" class="text-[10px] font-bold text-white dark:text-espresso-cream px-2 py-0.5 rounded-full bg-espresso-warm dark:bg-espresso-dark border border-transparent dark:border-espresso-warm/40">
+              LIGHT
+            </span>
+          </div>
+        </div>
+
+        <!-- เปรียบเปรยกับมอนสเตอร์ในเกมส์ให้เข้าใจจุดเด่นสกัดได้รวดเร็ว -->
+        <div class="p-3.5 rounded-xl bg-stone-50 dark:bg-neutral-950 border border-stone-200 dark:border-neutral-850 relative overflow-hidden">
+          <span class="absolute top-2 right-3 text-[9px] uppercase font-extrabold tracking-widest text-espresso-warm">ANALOGY 🕹️</span>
+          <p id="gameAnalogy" class="text-xs font-medium text-espresso-dark dark:text-espresso-cream/90 leading-relaxed pr-6">
+            -
+          </p>
+        </div>
+
+        <!-- วิเคราะห์ TDS & Flow Rate จากแล็บ -->
+        <div class="flex flex-col gap-1.5 bg-stone-100/60 dark:bg-neutral-950/40 p-3 rounded-xl border border-stone-200 dark:border-neutral-850">
+          <span class="text-[9px] font-bold tracking-widest text-stone-400 dark:text-neutral-500 uppercase">TDS & Time Assessment 🔬</span>
+          <div class="flex items-center justify-between mt-1">
+            <span id="tdsAssessmentText" class="text-xs font-medium text-stone-700 dark:text-neutral-300">ความเข้มข้นอยู่ในเกณฑ์มาตรฐาน</span>
+            <span id="tdsAssessmentStatus" class="text-[10px] font-black">NORMAL</span>
+          </div>
+          <div id="flowAssessmentBox" class="text-[11px] text-stone-500 dark:text-neutral-400 border-t border-stone-200 dark:border-neutral-850 pt-1.5 mt-1 hidden">
+            ⏱️ วิเคราะห์เวลาสกัด: <span id="flowAssessmentText" class="text-stone-700 dark:text-neutral-200 font-semibold">-</span>
+          </div>
+        </div>
+
+        <!-- แผนแก้เกมส์ปรับพารามิเตอร์รอบหน้า -->
+        <div class="flex flex-col gap-2">
+          <span class="text-xs font-semibold text-stone-500 dark:text-neutral-400 uppercase tracking-wider flex items-center gap-1">
+            📋 แผนประเมินผลและปรับตัวแปรในกระดานถัดไป
+          </span>
+          <ul id="actionList" class="flex flex-col gap-2.5 text-xs text-stone-800 dark:text-neutral-300">
+            <!-- ยัดข้อมูลแบบไดนามิกผ่าน JS -->
+          </ul>
+        </div>
+
+      </section>
+
+      <!-- ส่วนอ้างอิงระดับค่ามาตรฐานทั่วไป -->
+      <section class="bg-white dark:bg-neutral-900 border border-stone-200 dark:border-neutral-800 rounded-2xl p-5 shadow-sm dark:shadow-2xl flex flex-col gap-3 transition-colors">
+        <div class="flex justify-between items-center">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-neutral-400">Coffee Bar Reference ☕📘</h3>
+          <span class="text-[9px] bg-stone-100 dark:bg-espresso-dark/30 text-espresso-dark dark:text-espresso-cream px-1.5 py-0.5 rounded font-semibold border border-stone-200 dark:border-espresso-warm/20">ตารางสากล</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-[11px] text-stone-500 dark:text-neutral-400">
+            <thead>
+              <tr class="border-b border-stone-200 dark:border-neutral-850 text-stone-400 dark:text-neutral-500 uppercase tracking-wider font-bold">
+                <th class="py-1">ประเภท</th>
+                <th class="py-1">TDS (%)</th>
+                <th class="py-1">EY (%)</th>
+                <th class="py-1 text-right">เวลาสกัดแนะนำ</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-stone-100 dark:divide-neutral-850">
+              <tr>
+                <td class="py-1.5 text-stone-700 dark:text-neutral-300 font-medium">Espresso</td>
+                <td class="py-1.5 text-espresso-dark dark:text-espresso-cream">8% – 12%</td>
+                <td class="py-1.5 text-espresso-warm font-bold">18 – 22%</td>
+                <td class="py-1.5 text-right font-mono text-stone-600 dark:text-neutral-300">20 - 35 วิ ⏱️</td>
+              </tr>
+              <tr>
+                <td class="py-1.5 text-stone-700 dark:text-neutral-300 font-medium">Filter/Drip</td>
+                <td class="py-1.5 text-espresso-dark dark:text-espresso-cream">1.20% – 1.50%</td>
+                <td class="py-1.5 text-espresso-warm font-bold">18 – 22%</td>
+                <td class="py-1.5 text-right font-mono text-stone-600 dark:text-neutral-300">120 - 225 วิ ⏱️</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- แท็บ 2: คัมภีร์สกัดช็อตเอสเพรสโซ 3 สไตล์ -->
+    <div id="sectionEsp" class="flex flex-col gap-4 hidden">
+      
+      <!-- ตัวเลือกระดับคั่วของบอร์ดเอสเพรสโซ -->
+      <section class="bg-white dark:bg-neutral-900 border border-stone-200 dark:border-neutral-800 rounded-2xl p-4 flex items-center justify-between gap-3 shadow-sm dark:shadow-2xl transition-colors">
+        <div class="flex items-center gap-2">
+          <span class="text-espresso-dark dark:text-espresso-cream text-sm">🔥</span>
+          <span class="text-xs font-semibold text-stone-600 dark:text-neutral-300 uppercase tracking-wider">จับคู่ระดับคั่วของเม็ด:</span>
+        </div>
+        <select id="guideRoastLevel" onchange="syncRoast(this.value)" class="bg-stone-100 dark:bg-neutral-950 border border-stone-200 dark:border-espresso-warm/40 text-espresso-dark dark:text-espresso-cream rounded-xl px-4 py-1.5 text-xs font-bold focus:outline-none focus:border-espresso-warm">
+          <option value="Light">คั่วอ่อน (Light) 🌿</option>
+          <option value="Medium">คั่วกลาง (Medium) 🍂</option>
+          <option value="Dark">คั่วเข้ม (Dark) 🍫</option>
+        </select>
+      </section>
+
+      <!-- สไตล์การสกัดช็อตเอสเพรสโซ (3 รูปแบบหลัก) -->
+      <section class="flex flex-col gap-4">
+        
+        <!-- 1. Ristretto -->
+        <div class="bg-white dark:bg-neutral-900 border border-stone-200 dark:border-neutral-800 rounded-2xl p-5 shadow-sm dark:shadow-2xl relative overflow-hidden transition-colors">
+          <div class="absolute -right-6 -top-6 w-16 h-16 bg-espresso-dark/10 rounded-full filter blur-xl"></div>
+          <div class="flex justify-between items-start mb-2">
+            <div>
+              <span class="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20 mr-1.5">INTENSE 🔥</span>
+              <h3 class="text-base font-black text-stone-900 dark:text-neutral-100 inline-block">1. Ristretto <span class="text-xs font-normal text-stone-500 dark:text-neutral-400">(ริสเทรตโต)</span></h3>
+            </div>
+            <span class="text-xs font-mono font-bold text-espresso-warm dark:text-espresso-cream" id="ristrettoRatio">1:1 - 1:1.5</span>
+          </div>
+          
+          <p class="text-xs text-stone-600 dark:text-neutral-400 leading-relaxed mb-4">
+            สกัดสั้น รวดเร็ว รีดน้ำมันสกัดและครีม่าหนาเตอะ ดึงรสชาติเปรี้ยวอมหวานผลไม้ออกมาปิดทับไม่ให้รสเกรียมระบายออกมา 🍋
+          </p>
+
+          <div class="grid grid-cols-2 gap-2 bg-stone-100 dark:bg-neutral-950 p-3 rounded-xl border border-stone-200 dark:border-neutral-850 text-xs mb-3">
+            <div>⏱️ เวลาสกัด: <strong class="text-espresso-dark dark:text-espresso-cream" id="ristrettoTime">15 - 25 วิ</strong></div>
+            <div>🌡️ อุณหภูมิ: <strong class="text-espresso-dark dark:text-espresso-cream" id="ristrettoTemp">94 - 96°C</strong></div>
+            <div class="col-span-2 border-t border-stone-200 dark:border-neutral-850 mt-1.5 pt-1.5 text-[11px]">
+              👅 รสชาติเด่น: <span class="text-espresso-warm dark:text-espresso-cream font-medium" id="ristrettoTaste">หวาน เข้มข้น ผลไม้จี๊ดจ๊าด ไร้ขมเกรียม</span>
+            </div>
+          </div>
+
+          <div class="p-2.5 rounded-lg bg-espresso-dark/5 dark:bg-espresso-dark/20 border border-espresso-warm/10 dark:border-espresso-warm/20 text-[11px] text-stone-700 dark:text-neutral-300 flex items-start gap-1.5">
+            <span>💡</span>
+            <p id="ristrettoTip">คั่วอ่อนสกัดยากมาก ระวังออกเปรี้ยวซีดฝาดเค็ม ควรยืดอัตราส่วนไปทาง 1:1.5 และเปิด Pre-infusion นาน 5-10 วินาที</p>
+          </div>
+        </div>
+
+        <!-- 2. Espresso Normale -->
+        <div class="bg-white dark:bg-neutral-900 border border-stone-200 dark:border-neutral-800 rounded-2xl p-5 shadow-sm dark:shadow-2xl relative overflow-hidden transition-colors">
+          <div class="absolute -right-6 -top-6 w-16 h-16 bg-espresso-warm/10 rounded-full filter blur-xl"></div>
+          <div class="flex justify-between items-start mb-2">
+            <div>
+              <span class="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 mr-1.5">BALANCED ⚖️</span>
+              <h3 class="text-base font-black text-stone-900 dark:text-neutral-100 inline-block">2. Espresso <span class="text-xs font-normal text-stone-500 dark:text-neutral-400">(Normale ปกติ)</span></h3>
+            </div>
+            <span class="text-xs font-mono font-bold text-espresso-warm dark:text-espresso-cream" id="normaleRatio">1:1.5 - 1:2.5</span>
+          </div>
+
+          <p class="text-xs text-stone-600 dark:text-neutral-400 leading-relaxed mb-4">
+            สูตรสมดุลระดับทองคำมาตรฐานโลก รสหวานปานกลาง กรดเปรี้ยว และความขมเข้าคู่ประคองตัวละมุนกลมเกล่อม 👑
+          </p>
+
+          <div class="grid grid-cols-2 gap-2 bg-stone-100 dark:bg-neutral-950 p-3 rounded-xl border border-stone-200 dark:border-neutral-850 text-xs mb-3">
+            <div>⏱️ เวลาสกัด: <strong class="text-espresso-dark dark:text-espresso-cream" id="normaleTime">25 - 30 วิ</strong></div>
+            <div>🌡️ อุณหภูมิ: <strong class="text-espresso-dark dark:text-espresso-cream" id="normaleTemp">93 - 95°C</strong></div>
+            <div class="col-span-2 border-t border-stone-200 dark:border-neutral-850 mt-1.5 pt-1.5 text-[11px]">
+              👅 รสชาติเด่น: <span class="text-espresso-warm dark:text-espresso-cream font-medium" id="normaleTaste">กลมกล่อม หวานอมเปรี้ยว บอดี้ละมุนลิ้น</span>
+            </div>
+          </div>
+
+          <div class="p-2.5 rounded-lg bg-espresso-dark/5 dark:bg-espresso-dark/20 border border-espresso-warm/10 dark:border-espresso-warm/20 text-[11px] text-stone-700 dark:text-neutral-300 flex items-start gap-1.5">
+            <span>💡</span>
+            <p id="normaleTip">เมล็ดคั่วอ่อนลองสอยอัตราส่วนที่ยาวขึ้น เช่น 1:2.2 ถึง 1:2.5 เพื่อละลายความหวานท้ายถ้วยมาคลุมบอดี้</p>
+          </div>
+        </div>
+
+        <!-- 3. Lungo -->
+        <div class="bg-white dark:bg-neutral-900 border border-stone-200 dark:border-neutral-850 rounded-2xl p-5 shadow-sm dark:shadow-2xl relative overflow-hidden transition-colors">
+          <div class="absolute -right-6 -top-6 w-16 h-16 bg-espresso-olive/10 rounded-full filter blur-xl"></div>
+          <div class="flex justify-between items-start mb-2">
+            <div>
+              <span class="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 mr-1.5">COMPLEX 🌿</span>
+              <h3 class="text-base font-black text-stone-900 dark:text-neutral-100 inline-block">3. Lungo <span class="text-xs font-normal text-stone-500 dark:text-neutral-400">(ลุงโก)</span></h3>
+            </div>
+            <span class="text-xs font-mono font-bold text-espresso-warm dark:text-espresso-cream" id="lungoRatio">1:3 - 1:4</span>
+          </div>
+
+          <p class="text-xs text-stone-600 dark:text-neutral-400 leading-relaxed mb-4">
+            ชงดริปยาวพิเศษ ปล่อยน้ำไหลผ่านผงกาแฟจนหมดพลัง รีดอโรม่าและสารสมุนไพรบางเบาหอมซับซ้อนฟุ้งเต็มปาก 🍃
+          </p>
+
+          <div class="grid grid-cols-2 gap-2 bg-stone-100 dark:bg-neutral-950 p-3 rounded-xl border border-stone-200 dark:border-neutral-850 text-xs mb-3">
+            <div>⏱️ เวลาสกัด: <strong class="text-espresso-dark dark:text-espresso-cream" id="lungoTime">35 - 60 วิ</strong></div>
+            <div>🌡️ อุณหภูมิ: <strong class="text-espresso-dark dark:text-espresso-cream" id="lungoTemp">92 - 94°C</strong></div>
+            <div class="col-span-2 border-t border-stone-200 dark:border-neutral-850 mt-1.5 pt-1.5 text-[11px]">
+              👅 รสชาติเด่น: <span class="text-espresso-warm dark:text-espresso-cream font-medium" id="lungoTaste">บอดี้บางเบาดั่งชาผลไม้ มีกลิ่นอโรม่าพุ่งฟุ้งกระจาย</span>
+            </div>
+          </div>
+
+          <div class="p-2.5 rounded-lg bg-espresso-dark/5 dark:bg-espresso-dark/20 border border-espresso-warm/10 dark:border-espresso-warm/20 text-[11px] text-stone-700 dark:text-neutral-300 flex items-start gap-1.5">
+            <span>💡</span>
+            <p id="lungoTip">ลุงโกคั่วอ่อนคือสวรรค์ of กลิ่นผลไม้ ดื่มคล้ายชากุหลาบ/มะลิเปรี้ยวสดชื่น ไม่มีความขมระคายคอรบกวน</p>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ปัจจัยคงที่เบื้องหลังหน้าเครื่องชง -->
+      <section class="bg-white dark:bg-neutral-900 border border-stone-200 dark:border-neutral-800 rounded-2xl p-5 shadow-sm dark:shadow-2xl flex flex-col gap-2 transition-colors">
+        <h4 class="text-xs font-bold text-espresso-dark dark:text-espresso-cream uppercase tracking-widest flex items-center gap-1.5">
+          <span>⚙️</span> ปัจจัยสำคัญสู่ช็อตทองคำ (Golden Elements)
+        </h4>
+        <ul class="text-[11px] text-stone-600 dark:text-neutral-400 list-disc list-inside space-y-1">
+          <li><strong>น้ำชง:</strong> อุณหภูมิมาตรฐานอยู่ที่ <span class="text-espresso-warm dark:text-neutral-200">~93°C</span> (ปรับลดตามระดับความคั่ว) 🌡️</li>
+          <li><strong>แรงดันน้ำ:</strong> ปั๊มน้ำชงทำงานที่แรงดัน <span class="text-espresso-warm dark:text-neutral-200">~9 บาร์</span> (Bar) 🎚️</li>
+          <li><strong>เกลี่ยและแทมป์:</strong> ใช้เข็มเกลี่ยผงกาแฟ (WDT) เคลียร์ก้อนผงแป้ง และกดแทมป์ตรงหน้าเรียบราบเสมอขอบตะกร้า 🧱</li>
+        </ul>
+      </section>
+
+    </div>
+
+    <!-- แท็บ 3: คัมภีร์ดริปกาแฟ (Pour Over Coffee Guide) -->
+    <div id="sectionDrip" class="flex flex-col gap-4 hidden">
+      
+      <!-- ตัวเลือกระดับคั่วของบอร์ดดริป -->
+      <section class="bg-white dark:bg-neutral-900 border border-stone-200 dark:border-neutral-800 rounded-2xl p-4 flex items-center justify-between gap-3 shadow-sm dark:shadow-2xl transition-colors">
+        <div class="flex items-center gap-2">
+          <span class="text-espresso-dark dark:text-espresso-cream text-sm">🔥</span>
+          <span class="text-xs font-semibold text-stone-600 dark:text-neutral-300 uppercase tracking-wider">จับคู่ระดับคั่วของเม็ดดริป:</span>
+        </div>
+        <select id="dripRoastLevel" onchange="syncRoast(this.value)" class="bg-stone-100 dark:bg-neutral-950 border border-stone-200 dark:border-espresso-warm/40 text-espresso-dark dark:text-espresso-cream rounded-xl px-4 py-1.5 text-xs font-bold focus:outline-none focus:border-espresso-warm">
+          <option value="Light">คั่วอ่อน (Light) 🌿</option>
+          <option value="Medium">คั่วกลาง (Medium) 🍂</option>
+          <option value="Dark">คั่วเข้ม (Dark) 🍫</option>
+        </select>
+      </section>
+
+      <!-- ตารางสรุปพารามิเตอร์แบบไดนามิกของแต่ละระดับคั่ว -->
+      <section class="bg-white dark:bg-neutral-900 border border-stone-200 dark:border-neutral-800 rounded-2xl p-5 shadow-sm dark:shadow-2xl relative overflow-hidden transition-colors">
+        <div class="absolute -right-6 -top-6 w-16 h-16 bg-espresso-olive/10 rounded-full filter blur-xl"></div>
+        <div class="flex justify-between items-start mb-2">
+          <div>
+            <span class="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase bg-espresso-warm/10 dark:bg-espresso-warm/20 text-espresso-warm dark:text-espresso-cream border border-espresso-warm/30 mr-1.5">DYNAMIC PARAMETERS 📊</span>
+            <h3 class="text-base font-black text-stone-900 dark:text-neutral-100 block mt-1">สูตรดริปแบบแรงโน้มถ่วง 💧</h3>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5 bg-stone-100 dark:bg-neutral-950 p-3 rounded-xl border border-stone-200 dark:border-neutral-850 text-xs mb-3">
+          <div>⚖️ อัตราส่วนสกัด: <strong class="text-espresso-dark dark:text-espresso-cream block mt-0.5" id="dripRatio">1:15 - 1:17</strong></div>
+          <div>🌡️ อุณหภูมิน้ำ: <strong class="text-espresso-dark dark:text-espresso-cream block mt-0.5" id="dripTemp">90 - 96°C</strong></div>
+          <div>⏱️ เวลาโดยรวม: <strong class="text-espresso-dark block mt-0.5 text-espresso-cream" id="dripTime">2.5 - 4 นาที</strong></div>
+          <div>🌾 ระดับการบด: <strong class="text-espresso-dark dark:text-espresso-cream block mt-0.5" id="dripGrind">ปานกลาง-หยาบ</strong></div>
+          <div class="col-span-2 border-t border-stone-200 dark:border-neutral-850 mt-1.5 pt-1.5 text-[11px]">
+            👅 โทนรสชาติเด่น: <span class="text-espresso-warm dark:text-espresso-cream font-bold block mt-0.5" id="dTaste">-</span>
+          </div>
+        </div>
+
+        <div class="p-2.5 rounded-lg bg-espresso-dark/5 dark:bg-espresso-dark/20 border border-espresso-warm/10 dark:border-espresso-warm/20 text-[11px] text-stone-750 dark:text-neutral-300 flex items-start gap-1.5">
+          <span>💡</span>
+          <p id="dTip">-</p>
+        </div>
+      </section>
+
+      <!-- เปรียบเทียบสมรรถนะของเอสเพรสโซและดริป -->
+      <section class="bg-white dark:bg-neutral-900 border border-stone-200 dark:border-neutral-800 rounded-2xl p-5 shadow-sm dark:shadow-2xl flex flex-col gap-3 transition-colors">
+        <h3 class="text-xs font-bold uppercase tracking-widest text-stone-500 dark:text-neutral-400 flex items-center gap-1.5">
+          <span>⚔️</span> เปรียบเทียบสนามรบ Espresso vs กาแฟดริป
+        </h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-[11px] text-stone-500 dark:text-neutral-400">
+            <thead>
+              <tr class="border-b border-stone-200 dark:border-neutral-800 text-stone-400 dark:text-neutral-500 uppercase tracking-wider font-extrabold">
+                <th class="py-1">คุณสมบัติ</th>
+                <th class="py-1">Espresso (เอสฯ ☕)</th>
+                <th class="py-1">Drip (ดริป 💧)</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-stone-100 dark:divide-neutral-850">
+              <tr>
+                <td class="py-2 text-stone-700 dark:text-neutral-300 font-medium">วิธีสกัด</td>
+                <td class="py-2">แรงดันสูง (~9 bar) 💨</td>
+                <td class="py-2">แรงโน้มถ่วง + เทมือ ⏳</td>
+              </tr>
+              <tr>
+                <td class="py-2 text-stone-700 dark:text-neutral-300 font-medium">การบด</td>
+                <td class="py-2">ละเอียดมาก (แป้ง) ❄️</td>
+                <td class="py-2">ปานกลาง-หยาบ (ทราย) 🌾</td>
+              </tr>
+              <tr>
+                <td class="py-2 text-stone-700 dark:text-neutral-300 font-medium">เวลาสกัด</td>
+                <td class="py-2">15 - 60 วินาที ⏱️</td>
+                <td class="py-2">2.5 - 4 นาที ⌛</td>
+              </tr>
+              <tr>
+                <td class="py-2 text-stone-700 dark:text-neutral-300 font-medium">ความเข้มข้น</td>
+                <td class="py-2 text-red-600 dark:text-red-400 font-semibold">บอดี้หนา ครีม่าฉ่ำ 🍫</td>
+                <td class="py-2 text-sky-600 dark:text-sky-400 font-semibold">ใส คลีน สะอาด 💎</td>
+              </tr>
+              <tr>
+                <td class="py-2 text-stone-700 dark:text-neutral-300 font-medium">รสชาติเด่น</td>
+                <td class="py-2 text-espresso-warm dark:text-espresso-cream font-bold">เข้ม ขม หวานหนึบ 🍯</td>
+                <td class="py-2 text-espresso-warm dark:text-espresso-cream font-bold">เปรี้ยวอโรม่า Fruity/Floral 🌸</td>
+              </tr>
+              <tr>
+                <td class="py-2 text-stone-700 dark:text-neutral-300 font-medium">ปริมาณ/แก้ว</td>
+                <td class="py-2">30 - 60 ml 🧪</td>
+                <td class="py-2">200 - 300 ml+ 🥛</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- คู่มือพิธีการชงทีละสเต็ป -->
+      <section class="bg-white dark:bg-neutral-900 border border-stone-200 dark:border-neutral-800 rounded-2xl p-5 shadow-sm dark:shadow-2xl flex flex-col gap-3 transition-colors">
+        <h3 class="text-xs font-bold uppercase tracking-widest text-stone-500 dark:text-neutral-400 flex items-center gap-1.5">
+          <span>⏳</span> ลำดับพิธีการสกัดดริป (Pour Over Ritual)
+        </h3>
+        <div class="flex flex-col gap-3 mt-1.5">
+          <div class="flex gap-2.5 items-start">
+            <span class="w-5 h-5 flex items-center justify-center text-[10px] font-bold bg-stone-100 dark:bg-neutral-950 border border-stone-200 dark:border-neutral-800 rounded-full text-espresso-warm dark:text-espresso-cream mt-0.5">1</span>
+            <div>
+              <strong class="text-xs text-stone-800 dark:text-neutral-200 uppercase tracking-wide">จัดแจงอุปกรณ์ ⚖️</strong>
+              <p class="text-[11px] text-stone-600 dark:text-neutral-400 leading-relaxed mt-0.5">ชั่งเมล็ดกาแฟ 20g บดระดับปานกลางขนาดเท่าเกล็ดน้ำตาลทราย</p>
+            </div>
+          </div>
+          <div class="flex gap-2.5 items-start">
+            <span class="w-5 h-5 flex items-center justify-center text-[10px] font-bold bg-stone-100 dark:bg-neutral-950 border border-stone-200 dark:border-neutral-800 rounded-full text-espresso-warm dark:text-espresso-cream mt-0.5">2</span>
+            <div>
+              <strong class="text-xs text-stone-800 dark:text-neutral-200 uppercase tracking-wide">ล้างฟิลเตอร์ (Rinse) 💦</strong>
+              <p class="text-[11px] text-stone-600 dark:text-neutral-400 leading-relaxed mt-0.5">ใส่กระดาษกรองในกรวยดริป รินน้ำร้อนล้างผ่านโถล่วงหน้าเพื่อเคลียร์กลิ่นเยื่อไม้และวอร์มอุณหภูมิแก้ว</p>
+            </div>
+          </div>
+          <div class="flex gap-2.5 items-start">
+            <span class="w-5 h-5 flex items-center justify-center text-[10px] font-bold bg-stone-100 dark:bg-neutral-950 border border-stone-200 dark:border-neutral-800 rounded-full text-espresso-warm dark:text-espresso-cream mt-0.5">3</span>
+            <div>
+              <strong class="text-xs text-stone-800 dark:text-neutral-200 uppercase tracking-wide">เกลี่ยผงกาแฟ 🌾</strong>
+              <p class="text-[11px] text-stone-600 dark:text-neutral-400 leading-relaxed mt-0.5">เทกาแฟบดใส่ดริปเปอร์ ตบเกลี่ยหน้าเค้กให้ราบเป็นเส้นตรงสมดุล</p>
+            </div>
+          </div>
+          <div class="flex gap-2.5 items-start">
+            <span class="w-5 h-5 flex items-center justify-center text-[10px] font-bold bg-stone-100 dark:bg-neutral-950 border border-stone-200 dark:border-neutral-850 rounded-full text-espresso-warm mt-0.5">4</span>
+            <div>
+              <strong class="text-xs text-stone-800 dark:text-espresso-cream uppercase tracking-wide">ขั้นตอนเด็ด: Blooming (บลูมมิ่ง) 💨</strong>
+              <p class="text-[11px] text-stone-600 dark:text-neutral-400 leading-relaxed mt-0.5">เทน้ำร้อน ~40g (2 เท่าของผง) รอ 30-45 วินาที เพื่อให้กาแฟคายแก๊สคาร์บอน CO2 และกู้รสเปรี้ยวอมหวานให้กลมกลืนขึ้น</p>
+            </div>
+          </div>
+          <div class="flex gap-2.5 items-start">
+            <span class="w-5 h-5 flex items-center justify-center text-[10px] font-bold bg-stone-100 dark:bg-neutral-950 border border-stone-200 dark:border-neutral-800 rounded-full text-espresso-warm dark:text-espresso-cream mt-0.5">5</span>
+            <div>
+              <strong class="text-xs text-stone-800 dark:text-neutral-200 uppercase tracking-wide">รินน้ำหลัก (Main Pours) 🌀</strong>
+              <p class="text-[11px] text-stone-600 dark:text-neutral-400 leading-relaxed mt-0.5">วนน้ำเป็นวงกลมสม่ำเสมอจากแกนกลางออกขอบเบาๆ จนได้น้ำรวมตามสัดส่วน (เช่น 300g สำหรับอัตราส่วน 1:15)</p>
+            </div>
+          </div>
+          <div class="flex gap-2.5 items-start">
+            <span class="w-5 h-5 flex items-center justify-center text-[10px] font-bold bg-stone-100 dark:bg-neutral-950 border border-stone-200 dark:border-neutral-800 rounded-full text-espresso-warm dark:text-espresso-cream mt-0.5">6</span>
+            <div>
+              <strong class="text-xs text-stone-800 dark:text-neutral-200 uppercase tracking-wide font-bold">เทสเสิร์ฟความคลีน 💎</strong>
+              <p class="text-[11px] text-stone-600 dark:text-neutral-400 leading-relaxed mt-0.5">เมื่อน้ำไหลหมด ดึงกรวยดริปทิ้งทันที แกว่งเหวี่ยงโถให้ความเข้นข้นผสมเป็นเนื้อเดียวกันก่อนจิบความสดชื่น</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- คู่มือแก้หน้างานดริป -->
+      <section class="bg-white dark:bg-neutral-900 border border-stone-200 dark:border-neutral-800 rounded-2xl p-5 shadow-sm dark:shadow-2xl flex flex-col gap-2 transition-colors">
+        <h4 class="text-xs font-bold text-stone-500 dark:text-neutral-300 uppercase tracking-widest flex items-center gap-1.5">
+          <span>🛠️</span> คู่มือแก้ต่างหน้างานดริป (Flavor Fine-tuning)
+        </h4>
+        <div class="grid grid-cols-2 gap-2 mt-1.5 text-[11px]">
+          <div class="p-2.5 rounded-lg bg-stone-100 dark:bg-neutral-950 border border-stone-200 dark:border-neutral-850">
+            <span class="text-yellow-600 dark:text-yellow-400 font-bold block mb-1">🍋 เปรี้ยวจัดจนเข็ดฟัน</span>
+            <span>บดละเอียดขึ้นอีกนิด, เร่งน้ำให้ร้อนขึ้น หรือรินน้ำช้าลงเพื่อแช่สกัดสารเพิ่ม</span>
+          </div>
+          <div class="p-2.5 rounded-lg bg-stone-100 dark:bg-neutral-950 border border-stone-200 dark:border-neutral-850">
+            <span class="text-red-600 dark:text-red-400 font-bold block mb-1">☕ ขมฝาดแห้งระคายคอ</span>
+            <span>บดหยาบขึ้นอีก, ดรอปอุณหภูมิน้ำลดลง หรือรินน้ำผ่านให้เร็วขึ้น</span>
+          </div>
+          <div class="p-2.5 rounded-lg bg-stone-100 dark:bg-neutral-950 border border-stone-200 dark:border-neutral-850 col-span-2">
+            <span class="text-espresso-warm dark:text-espresso-cream font-bold block mb-1">🍯 หวานฉ่ำละมุนยาว</span>
+            <span>บดเกล็ดทรายสม่ำเสมอ วนน้ำด้วยสายน้ำนิ่งไม่เทกระชากแรงเกินไป</span>
+          </div>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- แท็บ 4: เลี้ยงกาแฟบาริสต้า (Donate) -->
+    <div id="sectionDonate" class="flex flex-col gap-4 hidden">
+      <section class="bg-white dark:bg-neutral-900 border border-stone-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm dark:shadow-2xl flex flex-col items-center text-center transition-colors">
+        <span class="text-4xl mb-2 animate-bounce">🎁☕</span>
+        <h3 class="text-base font-black text-stone-900 dark:text-neutral-100">ถ้าอยากเลี้ยงกาแฟผม</h3>
+        <p class="text-xs text-stone-600 dark:text-neutral-400 mt-1 leading-relaxed max-w-[280px]">
+          ถ้าแอปนี้ช่วยมีประโยชน์หรือถูกใจ ร่วมสนับสนุนเปย์ค่าเมล็ดกาแฟให้นักชงตัวน้อยๆ ได้ช่องทางนี้เลยนะครับ 🥰
+        </p>
+
+        <!-- QR Code จากภาพที่เทออัปโหลดมาล่าสุด -->
+        <div class="my-5 p-4 bg-white rounded-2xl border border-stone-200 shadow-md max-w-[200px] flex flex-col items-center">
+          <img src="qrcode.png" alt="QR Code" class="w-40 h-40 object-contain rounded-lg" onerror="this.src='https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=https://github.com';">
+          <span class="text-[10px] text-stone-500 font-bold mt-2">สแกนเพื่อจ่ายค่ากาแฟ 📱</span>
+        </div>
+
+        <!-- รายละเอียดธนาคารกสิกรไทย -->
+        <div class="w-full bg-stone-100 dark:bg-neutral-950 p-4 rounded-xl border border-stone-200 dark:border-neutral-850 text-left flex flex-col gap-2">
+          <div class="flex justify-between items-center text-xs">
+            <span class="text-stone-500 dark:text-neutral-500">🏦 ธนาคาร:</span>
+            <span class="font-bold text-stone-800 dark:text-neutral-200">กสิกรไทย (K-Bank) 🟢</span>
+          </div>
+          <div class="flex justify-between items-center text-xs">
+            <span class="text-stone-500 dark:text-neutral-500">👤 ชื่อบัญชี:</span>
+            <span class="font-bold text-stone-800 dark:text-neutral-200">นบนรินทร์ จินดาวนิช</span>
+          </div>
+          <div class="flex justify-between items-center text-xs border-t border-stone-200 dark:border-neutral-800 pt-2">
+            <span class="text-stone-500 dark:text-neutral-500">💳 เลขบัญชี:</span>
+            <div class="flex items-center gap-1.5">
+              <span id="accountNumber" class="font-mono font-bold text-espresso-warm dark:text-espresso-cream">016-3-95073-1</span>
+              <button onclick="copyToClipboard()" class="px-2 py-1 rounded bg-stone-200 dark:bg-neutral-800 hover:bg-espresso-warm hover:text-white dark:hover:bg-espresso-dark text-[10px] font-bold transition-all shadow-sm">
+                📋 COPY
+              </button>
+            </div>
+          </div>
+        </div>
+        
+        <p class="text-[10px] text-stone-400 dark:text-neutral-500 mt-4">
+          ทุกการสนับสนุนคือเชื้อเพลิงชั้นยอดของบาริสต้าถังแตก ขอบคุณมากๆ เลยนะครับ! 💛☕
+        </p>
+      </section>
+    </div>
+
+  </main>
+
+  <!-- JS Engine -->
+  <script>
+    let currentMode = 'tds';
+
+    const brewMethod = document.getElementById('brewMethod');
+    const roastLevel = document.getElementById('roastLevel');
+    const dose = document.getElementById('dose');
+    const yieldInput = document.getElementById('yield');
+    const brewTime = document.getElementById('brewTime');
+    const concentration = document.getElementById('concentration');
+    
+    const btnTds = document.getElementById('btnTds');
+    const btnBrix = document.getElementById('btnBrix');
+    const lblConcentration = document.getElementById('lblConcentration');
+    const brixConvertAlert = document.getElementById('brixConvertAlert');
+    const lblUnit = document.getElementById('lblUnit');
+
+    const resultCard = document.getElementById('resultCard');
+    const glowEffect = document.getElementById('glowEffect');
+    const stateEmpty = document.getElementById('stateEmpty');
+    const stateCalculated = document.getElementById('stateCalculated');
+    const eyResult = document.getElementById('eyResult');
+    const eyBadge = document.getElementById('eyBadge');
+    const finalTdsText = document.getElementById('finalTdsText');
+    const ratioText = document.getElementById('ratioText');
+    const renderedFlowBadge = document.getElementById('renderedFlowBadge');
+
+    const chartCard = document.getElementById('chartCard');
+    const chartModeText = document.getElementById('chartModeText');
+    const canvas = document.getElementById('controlChartCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const troubleCard = document.getElementById('troubleCard');
+    const roastIndicator = document.getElementById('roastIndicator');
+    const flowIndicator = document.getElementById('flowIndicator');
+    const gameAnalogy = document.getElementById('gameAnalogy');
+    const tdsAssessmentText = document.getElementById('tdsAssessmentText');
+    const tdsAssessmentStatus = document.getElementById('tdsAssessmentStatus');
+    const flowAssessmentBox = document.getElementById('flowAssessmentBox');
+    const flowAssessmentText = document.getElementById('flowAssessmentText');
+    const actionList = document.getElementById('actionList');
+
+    // แท็บสลับหน้าจอ
+    const btnTabCalc = document.getElementById('btnTabCalc');
+    const btnTabEsp = document.getElementById('btnTabEsp');
+    const btnTabDrip = document.getElementById('btnTabDrip');
+    const btnTabDonate = document.getElementById('btnTabDonate');
+
+    const sectionCalc = document.getElementById('sectionCalc');
+    const sectionEsp = document.getElementById('sectionEsp');
+    const sectionDrip = document.getElementById('sectionDrip');
+    const sectionDonate = document.getElementById('sectionDonate');
+
+    const guideRoastLevel = document.getElementById('guideRoastLevel');
+    const dripRoastLevel = document.getElementById('dripRoastLevel');
+
+    const presets = {
+      'espresso-light': {
+        method: 'Espresso',
+        roast: 'Light',
+        dose: 18.0,
+        yield: 36.0,
+        time: 28,
+        value: 9.50,
+        mode: 'tds'
+      },
+      'espresso-dark': {
+        method: 'Espresso',
+        roast: 'Dark',
+        dose: 18.0,
+        yield: 36.0,
+        time: 40,
+        value: 11.50,
+        mode: 'tds'
+      },
+      'filter-v60': {
+        method: 'Filter',
+        roast: 'Light',
+        dose: 20.0,
+        yield: 300.0,
+        time: 240,
+        value: 1.65, 
+        mode: 'brix'
+      }
+    };
+
+    // ฟังก์ชันคัดลอกเลขบัญชี
+    function copyToClipboard() {
+      const textToCopy = "0163950731";
+      const tempInput = document.createElement("input");
+      tempInput.value = textToCopy;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      document.execCommand("copy");
+      document.body.removeChild(tempInput);
+      
+      // แสดงป๊อปอัพตอบกลับผู้ใช้แบบโมเดิร์น
+      const feedback = document.createElement("div");
+      feedback.className = "fixed bottom-5 left-1/2 -translate-x-1/2 px-4 py-2.5 bg-espresso-warm text-white text-xs font-bold rounded-xl shadow-lg z-50 animate-bounce text-center border border-espresso-cream/20";
+      feedback.innerText = "📋 คัดลอกเลขบัญชี 0163950731 สำเร็จแล้วเทอ!";
+      document.body.appendChild(feedback);
+      setTimeout(() => feedback.remove(), 2500);
+    }
+
+    // ฟังก์ชันช่วยจัดพารามิเตอร์อัตโนมัติตามวิธีชงเพื่อป้องกันค่าหลุดขอบสเกลกราฟสากล
+    function handleBrewMethodChange() {
+      const method = brewMethod.value;
+      if (method === 'Filter') {
+        dose.value = 20.0;
+        yieldInput.value = 300.0;
+        brewTime.value = 180;
+        concentration.value = 1.40;
+        setMode('tds');
+      } else if (method === 'Espresso') {
+        dose.value = 18.0;
+        yieldInput.value = 36.0;
+        brewTime.value = 28;
+        concentration.value = 9.50;
+        setMode('tds');
+      }
+      calculateEverything();
+    }
+
+    // ฟังก์ชันสลับเลือกโหมดคำนวณ (TDS / Brix)
+    function setMode(mode) {
+      currentMode = mode;
+      if (mode === 'tds') {
+        btnTds.className = "text-xs py-2 px-3 rounded-lg font-semibold tracking-wide transition-all bg-espresso-warm text-white shadow-sm";
+        btnBrix.className = "text-xs py-2 px-3 rounded-lg font-semibold tracking-wide text-stone-500 dark:text-neutral-400 hover:text-stone-900 dark:hover:text-neutral-200 transition-all";
+        lblConcentration.innerText = "TDS Value (เปอร์เซ็นต์ TDS)";
+        brixConvertAlert.classList.add('hidden');
+        lblUnit.innerText = "%";
+      } else {
+        btnBrix.className = "text-xs py-2 px-3 rounded-lg font-semibold tracking-wide transition-all bg-espresso-warm text-white shadow-sm";
+        btnTds.className = "text-xs py-2 px-3 rounded-lg font-semibold tracking-wide text-stone-500 dark:text-neutral-400 hover:text-stone-900 dark:hover:text-neutral-200 transition-all";
+        lblConcentration.innerText = "Brix Value (ดัชนีวัด Brix)";
+        brixConvertAlert.classList.remove('hidden');
+        lblUnit.innerText = "°Bx";
+      }
+      calculateEverything();
+    }
+
+    // ฟังก์ชันสลับเลือกสูตรด่วน
+    function applyPreset(presetKey) {
+      const p = presets[presetKey];
+      if (!p) return;
+
+      brewMethod.value = p.method;
+      roastLevel.value = p.roast;
+      if (guideRoastLevel) guideRoastLevel.value = p.roast;
+      if (dripRoastLevel) dripRoastLevel.value = p.roast;
+      dose.value = p.dose;
+      yieldInput.value = p.yield;
+      brewTime.value = p.time;
+      concentration.value = p.value;
+      setMode(p.mode);
+    }
+
+    // ฟังก์ชันสลับระหว่าง Dark Theme และ Light Theme แบบไร้รอยต่อ
+    function toggleTheme() {
+      const html = document.documentElement;
+      const themeToggleIcon = document.getElementById('themeToggleIcon');
+      const themeToggleText = document.getElementById('themeToggleText');
+
+      if (html.classList.contains('dark')) {
+        html.classList.remove('dark');
+        themeToggleIcon.innerText = '🌙';
+        themeToggleText.innerText = 'Dark Mode';
+      } else {
+        html.classList.add('dark');
+        themeToggleIcon.innerText = '☀️';
+        themeToggleText.innerText = 'Light Mode';
+      }
+      
+      // วาดคุมสีกราฟใหม่ให้ตรงกับคอนทราสต์ของธีมปัจจุบันทันที
+      calculateEverything();
+    }
+
+    // ฟังก์ชันเปลี่ยนแท็บเมนู
+    function switchTab(tab) {
+      sectionCalc.classList.add('hidden');
+      sectionEsp.classList.add('hidden');
+      sectionDrip.classList.add('hidden');
+      sectionDonate.classList.add('hidden');
+
+      btnTabCalc.className = "text-[10px] py-2.5 px-0.5 rounded-lg font-bold tracking-tight text-stone-500 dark:text-neutral-400 hover:text-stone-900 dark:hover:text-neutral-200 transition-all";
+      btnTabEsp.className = "text-[10px] py-2.5 px-0.5 rounded-lg font-bold tracking-tight text-stone-500 dark:text-neutral-400 hover:text-stone-900 dark:hover:text-neutral-200 transition-all";
+      btnTabDrip.className = "text-[10px] py-2.5 px-0.5 rounded-lg font-bold tracking-tight text-stone-500 dark:text-neutral-400 hover:text-stone-900 dark:hover:text-neutral-200 transition-all";
+      btnTabDonate.className = "text-[10px] py-2.5 px-0.5 rounded-lg font-bold tracking-tight text-stone-500 dark:text-neutral-400 hover:text-stone-900 dark:hover:text-neutral-200 transition-all";
+
+      if (tab === 'calc') {
+        sectionCalc.classList.remove('hidden');
+        btnTabCalc.className = "text-[10px] py-2.5 px-0.5 rounded-lg font-bold tracking-tight transition-all bg-white dark:bg-neutral-950 border border-stone-300 dark:border-neutral-800 text-espresso-dark dark:text-espresso-cream shadow-sm";
+        calculateEverything();
+      } else if (tab === 'esp') {
+        sectionEsp.classList.remove('hidden');
+        btnTabEsp.className = "text-[10px] py-2.5 px-0.5 rounded-lg font-bold tracking-tight transition-all bg-white dark:bg-neutral-950 border border-stone-300 dark:border-neutral-800 text-espresso-dark dark:text-espresso-cream shadow-sm";
+        updateEspressoGuide();
+      } else if (tab === 'drip') {
+        sectionDrip.classList.remove('hidden');
+        btnTabDrip.className = "text-[10px] py-2.5 px-0.5 rounded-lg font-bold tracking-tight transition-all bg-white dark:bg-neutral-950 border border-stone-300 dark:border-neutral-800 text-espresso-dark dark:text-espresso-cream shadow-sm";
+        updateDripGuide();
+      } else if (tab === 'donate') {
+        sectionDonate.classList.remove('hidden');
+        btnTabDonate.className = "text-[10px] py-2.5 px-0.5 rounded-lg font-bold tracking-tight transition-all bg-white dark:bg-neutral-950 border border-stone-300 dark:border-neutral-800 text-espresso-dark dark:text-espresso-cream shadow-sm";
+      }
+    }
+
+    // ซิงก์พารามิเตอร์ระดับคั่วข้ามกล่องข้อมูล
+    function syncRoast(value) {
+      roastLevel.value = value;
+      if (guideRoastLevel) guideRoastLevel.value = value;
+      if (dripRoastLevel) dripRoastLevel.value = value;
+      calculateEverything();
+      updateEspressoGuide();
+      updateDripGuide();
+    }
+
+    // คู่มือสกัดช็อตเอสเพรสโซอิงตามระดับคั่ว
+    function updateEspressoGuide() {
+      const roast = guideRoastLevel.value;
+
+      const rRatio = document.getElementById('ristrettoRatio');
+      const rTime = document.getElementById('ristrettoTime');
+      const rTemp = document.getElementById('ristrettoTemp');
+      const rTaste = document.getElementById('ristrettoTaste');
+      const rTip = document.getElementById('ristrettoTip');
+
+      const nRatio = document.getElementById('normaleRatio');
+      const nTime = document.getElementById('normaleTime');
+      const nTemp = document.getElementById('normaleTemp');
+      const nTaste = document.getElementById('normaleTaste');
+      const nTip = document.getElementById('normaleTip');
+
+      const lRatio = document.getElementById('lungoRatio');
+      const lTime = document.getElementById('lungoTime');
+      const lTemp = document.getElementById('lungoTemp');
+      const lTaste = document.getElementById('lungoTaste');
+      const lTip = document.getElementById('lungoTip');
+
+      if (roast === 'Light') {
+        rRatio.innerText = "1:1.2 – 1:1.5";
+        rTime.innerText = "20 - 25 วิ";
+        rTemp.innerText = "94 - 96°C";
+        rTaste.innerText = "รสเปรี้ยวสว่างจี๊ดจ๊าดนำ เลมอน เบอร์รี่ มีความหวานฉ่ำคอหนาแน่น 🍋";
+        rTip.innerText = "คั่วอ่อนสกัดยากมาก ระวังออกเปรี้ยวซีดฝาดเค็ม ควรยืดอัตราส่วนไปทาง 1:1.5 และเปิด Pre-infusion นาน 5-10 วินาที";
+
+        nRatio.innerText = "1:2 – 1:2.5";
+        nTime.innerText = "28 - 32 วิ";
+        nTemp.innerText = "94 - 96°C";
+        nTaste.innerText = "ส้มสุก หวานแบบน้ำเชื่อมน้ำตาลทรายแดง คลีน มีความละมุนสมดุลมากที่สุด 🍊";
+        nTip.innerText = "ใช้สัดส่วน 1:2.2 ถึง 1:2.5 จะดีเลิศสำหรับคั่วอ่อน เพื่อสกัดเค้นเอาผลไม้กลุ่ม Sweetness ออกมาให้ครบเครื่อง";
+
+        lRatio.innerText = "1:3 – 1:3.5";
+        lTime.innerText = "30 - 45 วิ";
+        lTemp.innerText = "93 - 95°C";
+        lTaste.innerText = "โปร่งสบาย ได้แนวชาผลไม้ ชามะลิ ส้มยูซุ มีความระยิบระยับของกรดผลไม้ที่ดี 🌸";
+        lTip.innerText = "ลุงโกสำหรับคั่วอ่อนคือสวรรค์ of กลิ่นผลไม้ ดื่มคล้ายชากุหลาบ/มะลิเปรี้ยวสดชื่น ไม่มีความขมระคายคอรบกวน";
+
+      } else if (roast === 'Medium') {
+        rRatio.innerText = "1:1 – 1:1.2";
+        rTime.innerText = "18 - 23 วิ";
+        rTemp.innerText = "92 - 94°C";
+        rTaste.innerText = "ครีมมี่เหนียวหนึบ ช็อกโกแลตนม ผสมกรดผลไม้คล้ายพลัมหวานฉ่ำ 🍫";
+        rTip.innerText = "สัดส่วนบีบสั้นรีดครีม่าและบอดี้ได้ข้นหนึบ ดื่มอุ่นๆ จะชุ่มฉ่ำคอมาก";
+
+        nRatio.innerText = "1:1.5 – 1:2";
+        nTime.innerText = "25 - 30 วิ";
+        nTemp.innerText = "92 - 94°C";
+        nTaste.innerText = "ส้มอมช็อกโกแลต คาราเมล ถั่วคั่วหอมฟุ้ง และ Aftertaste หวานยาวนาน 🍯";
+        nTip.innerText = "สูตรเบสิคมาตรฐานที่ดื่มง่าย ดื่มดึก ชงกาแฟนมก็อร่อย ชงกาแฟดำส้มหวานฉ่ำใจ";
+
+        lRatio.innerText = "1:2.5 – 1:3";
+        lTime.innerText = "30 - 35 วิ";
+        lTemp.innerText = "91 - 93°C";
+        lTaste.innerText = "บอดี้โปร่งขึ้น อบอวลด้วยกลิ่นโกโก้ ถั่วฮาเซลนัท มีรสขมจางๆ ปิดท้ายคล้ายดาร์กช็อก 🌰";
+        lTip.innerText = "ระวังลากยาวจนน้ำสกัดเยอะเกินไปแล้วติดฝาดแห้งปาก คุมเวลาให้อยู่หมัด";
+
+      } else if (roast === 'Dark') {
+        rRatio.innerText = "1:1 (สั้นที่สุด)";
+        rTime.innerText = "15 - 20 วิ";
+        rTemp.innerText = "89 - 91°C";
+        rTaste.innerText = "โกโก้เข้มข้นจัดจ้าน คล้ายเนยถั่ว หนืด หนัก บอดี้ดุจระเบิดพลังกานพลู 🥜";
+        rTip.innerText = "เมล็ดเปราะพรุนสกัดหลุดไวมาก ต้องใช้สัดส่วนสั้นสุดๆ และน้ำอุณหภูมิต่ำเพื่อสกัดเอาแต่หัวน้ำเชื่อม และตัดทิ้งก่อนความขมไหม้ตามมา";
+
+        nRatio.innerText = "1:1.2 – 1:1.5";
+        nTime.innerText = "20 - 25 วิ";
+        nTemp.innerText = "89 - 91°C";
+        nTaste.innerText = "ช็อกโกแลตขมเข้ม คาราเมลไหม้ สมุนไพรรสลึก ไม่มีกรดเปรี้ยวรบกวนใจ ☕";
+        nTip.innerText = "ไม่แนะนำให้ลากอัตราส่วนไปถึง 1:2 เพราะผงคั่วเข้มละลายง่ายมาก จะทำให้รสขมถ่านเกรียมสกัดปนออกมาเยอะเกินไป";
+
+        lRatio.innerText = "1:2 – 1:2.5";
+        lTime.innerText = "25 - 30 วิ";
+        lTemp.innerText = "88 - 90°C";
+        lTaste.innerText = "ขมนำ โทนยาสูบ สมุนไพร มีบอดี้บางลงแต่ทิ้งรสขมฝาดคอค้างยาวนาน 🍂";
+        lTip.innerText = "ระวังขมปี๋ควันระคายคอ! สำหรับคั่วเข้มแล้วไม่ควรชงลุงโกยาวๆ หากต้องการปริมาณน้ำ แนะนำสกัดแบบ Normale สั้นๆ แล้วเติมน้ำร้อนออนท็อป (Americano) จะคลีนสะอาดยิ่งกว่า";
+      }
+    }
+
+    // คู่มือดริปกาแฟอิงตามระดับคั่ว
+    function updateDripGuide() {
+      const roast = dripRoastLevel.value;
+
+      const dRatio = document.getElementById('dripRatio');
+      const dTemp = document.getElementById('dripTemp');
+      const dTime = document.getElementById('dripTime');
+      const dGrind = document.getElementById('dripGrind');
+      const dTaste = document.getElementById('dTaste');
+      const dTip = document.getElementById('dTip');
+
+      if (roast === 'Light') {
+        dRatio.innerText = "1:15 – 1:17 (เบาสว่าง ดื่มชิล 💎)";
+        dTemp.innerText = "94 - 96°C (ร้อนเพื่อเค้นสาร 🌡️)";
+        dTime.innerText = "3:00 - 4:00 นาที";
+        dGrind.innerText = "ปานกลางค่อนละเอียด (เกลือป่น) 🧂";
+        dTaste.innerText = "เปรี้ยวสว่างชัดเจน อโรม่าผลไม้/ดอกไม้พุ่ง (Fruity/Floral) ความสะอาดสูง 🌸🍇";
+        dTip.innerText = "คั่วอ่อนสกัดยากมากและคายแก๊สคาร์บอนเยอะ! ควรใช้น้ำร้อนจัด ยืดเวลาบลูมยาวขึ้นเป็น 45-60 วินาที และเทน้ำด้วยความสม่ำเสมอเพื่อรีดสารละลายกลุ่มความหวานและ acidity แสนหอมหวานออกมา";
+      } else if (roast === 'Medium') {
+        dRatio.innerText = "1:15 (มาตรฐานทองคำสมดุล 🏆)";
+        dTemp.innerText = "92 - 94°C (กำลังดี 🌡️)";
+        dTime.innerText = "2.5 - 3.5 นาที";
+        dGrind.innerText = "ปานกลาง (เกล็ดน้ำตาลทราย) 🌾";
+        dTaste.innerText = "หวานนุ่มลึก บอดี้กลมกล่อมลงตัว ได้โน้ตคาราเมล ช็อกโกแลต และมีความผลไม้แซมจางๆ 🍯🍫";
+        dTip.innerText = "ใช้อัตราส่วนยอดนิยม 1:15 (กาแฟ 20g น้ำ 300g) บลูมน้ำร้อนอุณหภูมิปกติประมาณ 30-45 วินาที แล้วเทน้ำด้วยความหนาของสายน้ำที่คงที่เพื่อกักเก็บความซับซ้อนของรสชาติไว้";
+      } else if (roast === 'Dark') {
+        dRatio.innerText = "1:12 – 1:14 (เข้มข้นตัวเลขต่ำ 🪵)";
+        dTemp.innerText = "88 - 91°C (หลบหลีกความไหม้ 🌡️)";
+        dTime.innerText = "2:00 - 2:30 นาที (สกัดเร็ว)";
+        dGrind.innerText = "ปานกลางค่อนหยาบ (เกลือสมุทร) 🌊";
+        dTaste.innerText = "ขมหนา ดาร์กโกโก้ ควัน และสมุนไพร บอดี้หนักแน่น ไม่มีความเปรี้ยวเหลืออยู่ 🪵🍫";
+        dTip.innerText = "ระวังขมไหม้ระคายคอ! ลดอุณหภูมิน้ำลงต่ำ บดหยาบขึ้นนิดหน่อย และหลีกเลี่ยงแรงคนหรือแรงกระแทกจากกระแสน้ำ (Agitation) จะช่วยป้องกันไม่ให้รสถ่านไหม้อันแสนขมขื่นละลายปนออกมา";
+      }
+    }
+
+    // ฟังก์ชันวาดรูปกราฟคุมรสชาติกาแฟด้วย HTML5 Canvas
+    function drawControlChart(ey, tds, method) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const w = canvas.width;
+      const h = canvas.height;
+      const padding = 35;
+
+      const isDark = document.documentElement.classList.contains('dark');
+
+      const minEY = 14;
+      const maxEY = 26;
+      let minTDS, maxTDS, targetTdsMin, targetTdsMax;
+
+      if (method === 'Espresso') {
+        minTDS = 6.0;
+        maxTDS = 14.0;
+        targetTdsMin = 8.0;
+        targetTdsMax = 12.0;
+        chartModeText.innerText = "Espresso Mode ☕";
+      } else {
+        minTDS = 0.8;
+        maxTDS = 1.8;
+        targetTdsMin = 1.15;
+        targetTdsMax = 1.45;
+        chartModeText.innerText = "Filter Mode 💧";
+      }
+
+      const targetEYMin = 18.0;
+      const targetEYMax = 22.0;
+
+      function getX(val) {
+        return padding + ((val - minEY) / (maxEY - minEY)) * (w - 2 * padding);
+      }
+      function getY(val) {
+        return h - padding - ((val - minTDS) / (maxTDS - minTDS)) * (h - 2 * padding);
+      }
+
+      // วาดโซนต่าง ๆ
+      // 1. Weak Zone
+      ctx.fillStyle = isDark ? 'rgba(151, 143, 102, 0.08)' : 'rgba(151, 143, 102, 0.06)';
+      ctx.fillRect(getX(targetEYMin), getY(targetTdsMin), getX(targetEYMax) - getX(targetEYMin), getY(minTDS) - getY(targetTdsMin));
+      
+      // 2. Strong Zone
+      ctx.fillRect(getX(targetEYMin), getY(maxTDS), getX(targetEYMax) - getX(targetEYMin), getY(targetTdsMax) - getY(maxTDS));
+
+      // 3. Under Zone
+      ctx.fillRect(getX(minEY), getY(targetTdsMax), getX(targetEYMin) - getX(minEY), getY(targetTdsMin) - getY(targetTdsMax));
+
+      // 4. Over Zone
+      ctx.fillRect(getX(targetEYMax), getY(targetTdsMax), getX(maxEY) - getX(targetEYMax), getY(targetTdsMin) - getY(targetTdsMax));
+
+      // 5. โซนทองคำสากล (Ideal Golden / Balanced Zone)
+      ctx.fillStyle = isDark ? 'rgba(228, 214, 169, 0.22)' : 'rgba(153, 95, 47, 0.15)';
+      ctx.fillRect(getX(targetEYMin), getY(targetTdsMax), getX(targetEYMax) - getX(targetEYMin), getY(targetTdsMin) - getY(targetTdsMax));
+
+      // วาดเส้นตารางตารางกริด (ใช้ลูปแบบ Step Integer เพื่อป้องกัน Floating Point Error)
+      ctx.strokeStyle = isDark ? 'rgba(228, 214, 169, 0.1)' : 'rgba(98, 43, 20, 0.08)';
+      ctx.lineWidth = 1;
+
+      // เส้นแนวตั้ง (ทุกๆ 1% EY)
+      for (let i = minEY + 1; i < maxEY; i++) {
+        ctx.beginPath();
+        ctx.moveTo(getX(i), getY(minTDS));
+        ctx.lineTo(getX(i), getY(maxTDS));
+        ctx.stroke();
+      }
+
+      // เส้นแนวนอน (แบ่งสเกลตามโหมด)
+      const stepTds = method === 'Espresso' ? 1.0 : 0.1;
+      const stepsCount = Math.round((maxTDS - minTDS) / stepTds);
+      for (let step = 1; step < stepsCount; step++) {
+        const j = minTDS + step * stepTds;
+        ctx.beginPath();
+        ctx.moveTo(getX(minEY), getY(j));
+        ctx.lineTo(getX(maxEY), getY(j));
+        ctx.stroke();
+      }
+
+      // ล้อมกรอบโซนเป้าหมายสากล
+      ctx.strokeStyle = isDark ? 'rgba(228, 214, 169, 0.35)' : 'rgba(98, 43, 20, 0.25)';
+      ctx.lineWidth = 1.2;
+      
+      ctx.beginPath();
+      ctx.moveTo(getX(targetEYMin), getY(minTDS));
+      ctx.lineTo(getX(targetEYMin), getY(maxTDS));
+      ctx.moveTo(getX(targetEYMax), getY(minTDS));
+      ctx.lineTo(getX(targetEYMax), getY(maxTDS));
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(getX(minEY), getY(targetTdsMin));
+      ctx.lineTo(getX(maxEY), getY(targetTdsMin));
+      ctx.moveTo(getX(minEY), getY(targetTdsMax));
+      ctx.lineTo(getX(maxEY), getY(targetTdsMax));
+      ctx.stroke();
+
+      // วาดเส้นแกนกราฟหลัก
+      ctx.strokeStyle = isDark ? '#622B14' : '#995F2F';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(padding, h - padding);
+      ctx.lineTo(w - padding, h - padding);
+      ctx.moveTo(padding, padding);
+      ctx.lineTo(padding, h - padding);
+      ctx.stroke();
+
+      // ข้อความภายในแบร็กเคดแต่ละมุม
+      ctx.fillStyle = isDark ? 'rgba(228, 214, 169, 0.5)' : 'rgba(98, 43, 20, 0.6)';
+      ctx.font = 'bold 9px Prompt, Inter, sans-serif';
+      ctx.textAlign = 'center';
+      
+      ctx.fillText('NORMAL 🏆', getX(20), getY((targetTdsMin + targetTdsMax) / 2) + 3);
+      ctx.fillText('UNDER 🍋', getX(16), getY((targetTdsMin + targetTdsMax) / 2) + 3);
+      ctx.fillText('OVER ☠️', getX(24), getY((targetTdsMin + targetTdsMax) / 2) + 3);
+
+      ctx.fillText('STRONG 💪', getX(20), getY(targetTdsMax + (method === 'Espresso' ? 1.0 : 0.18)));
+      ctx.fillText('WEAK 🥛', getX(20), getY(targetTdsMin - (method === 'Espresso' ? 1.0 : 0.18)));
+
+      // ป้ายหัวข้อกำกับแนวแกน
+      ctx.fillStyle = isDark ? '#E4D6A9' : '#622B14';
+      ctx.font = '10px Prompt, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Extraction Yield (%EY)', w / 2, h - 8);
+
+      ctx.save();
+      ctx.translate(12, h / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillText('TDS (%)', 0, 0);
+      ctx.restore();
+
+      // ขีดและป้ายบอกสเกล X
+      ctx.fillStyle = '#995F2F';
+      ctx.font = '8px monospace';
+      ctx.textAlign = 'center';
+
+      for (let i = minEY; i <= maxEY; i += 2) {
+        ctx.fillText(i + '%', getX(i), h - padding + 12);
+      }
+
+      // ขีดและป้ายบอกสเกล Y (ใช้วิธีนับก้าวเพื่อป้องกันปัญหาสเกลขาดหรือล้นใน JavaScript)
+      ctx.textAlign = 'right';
+      const tickStepY = method === 'Espresso' ? 2.0 : 0.2;
+      const ticksCount = Math.round((maxTDS - minTDS) / tickStepY);
+      for (let tick = 0; tick <= ticksCount; tick++) {
+        const j = minTDS + tick * tickStepY;
+        ctx.fillText(j.toFixed(method === 'Espresso' ? 0 : 1) + '%', padding - 5, getY(j) + 3);
+      }
+
+      // พล็อตจุดพิกัดจริงของผลการสกัด ณ ตอนนั้น
+      if (ey >= minEY && ey <= maxEY && tds >= minTDS && tds <= maxTDS) {
+        const ptX = getX(ey);
+        const ptY = getY(tds);
+
+        // วาดเส้นประโยงเข้าแกน
+        ctx.strokeStyle = isDark ? 'rgba(153, 95, 47, 0.5)' : 'rgba(98, 43, 20, 0.3)';
+        ctx.setLineDash([3, 3]);
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(ptX, ptY);
+        ctx.lineTo(padding, ptY);
+        ctx.moveTo(ptX, ptY);
+        ctx.lineTo(ptX, h - padding);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // วงแหวนเรืองแสงชั้นนอก
+        ctx.fillStyle = isDark ? 'rgba(228, 214, 169, 0.35)' : 'rgba(153, 95, 47, 0.25)';
+        ctx.beginPath();
+        ctx.arc(ptX, ptY, 8, 0, 2 * Math.PI);
+        ctx.fill();
+
+        // เม็ดพิกัดกลมแกนกลางสีทองหรูหรา
+        ctx.fillStyle = isDark ? '#E4D6A9' : '#995F2F';
+        ctx.strokeStyle = isDark ? '#622B14' : '#FFFFFF';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(ptX, ptY, 5.5, 0, 2 * Math.PI);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
+    // คำนวณสารสกัดและประเมินผล
+    function calculateEverything() {
+      const dVal = parseFloat(dose.value);
+      const yVal = parseFloat(yieldInput.value);
+      const cVal = parseFloat(concentration.value);
+      const tVal = parseFloat(brewTime.value);
+
+      if (isNaN(dVal) || isNaN(yVal) || isNaN(cVal) || dVal <= 0 || yVal <= 0 || cVal <= 0) {
+        stateEmpty.classList.remove('hidden');
+        stateCalculated.classList.add('hidden');
+        troubleCard.classList.add('hidden');
+        chartCard.classList.add('hidden');
+        resultCard.className = "bg-white dark:bg-neutral-900 border border-stone-200 dark:border-neutral-800 rounded-2xl p-5 shadow-sm dark:shadow-2xl flex flex-col items-center justify-center relative overflow-hidden transition-all duration-300 min-h-[160px]";
+        glowEffect.className = "absolute inset-0 bg-espresso-warm/5 filter blur-2xl pointer-events-none transition-all duration-300";
+        return;
+      }
+
+      stateEmpty.classList.add('hidden');
+      stateCalculated.classList.remove('hidden');
+      troubleCard.classList.remove('hidden');
+      chartCard.classList.remove('hidden');
+
+      let finalTds = cVal;
+      if (currentMode === 'brix') {
+        finalTds = cVal * 0.85;
+      }
+
+      const ey = (yVal * finalTds) / dVal;
+      const ratio = (yVal / dVal).toFixed(1);
+
+      eyResult.innerText = ey.toFixed(2);
+      finalTdsText.innerText = finalTds.toFixed(2) + "%";
+      ratioText.innerText = `1:${ratio}`;
+
+      const method = brewMethod.value;
+      const roast = roastLevel.value;
+      roastIndicator.innerText = roast.toUpperCase();
+
+      drawControlChart(ey, finalTds, method);
+
+      const hasTime = !isNaN(tVal) && tVal > 0;
+      let flowStatus = "NONE";
+      let flowText = "";
+      
+      if (hasTime) {
+        flowIndicator.classList.remove('hidden');
+        flowAssessmentBox.classList.remove('hidden');
+        renderedFlowBadge.classList.remove('hidden');
+
+        if (method === 'Espresso') {
+          if (tVal < 20) {
+            flowStatus = "FAST";
+            flowText = `ช็อตไหลเร็วเกินไป 🏃‍♂️ (${tVal} วินาที) ต่ำกว่าเกณฑ์มาตรฐาน 20-35 วินาที`;
+            flowIndicator.className = "text-[10px] font-black px-2 py-0.5 rounded-full bg-yellow-500/10 text-yellow-600 dark:text-yellow-400 border border-yellow-500/30";
+            flowIndicator.innerText = "⏱ FAST SHOT";
+            renderedFlowBadge.className = "px-1.5 py-0.5 rounded font-bold text-[10px] uppercase bg-yellow-500/10 text-yellow-600 dark:text-yellow-400";
+            renderedFlowBadge.innerText = `${tVal}s`;
+          } else if (tVal > 35) {
+            flowStatus = "SLOW";
+            flowText = `ช็อตไหลช้าหรือช็อตตัน 🐢 (${tVal} วินาที) เกินเกณฑ์มาตรฐาน 20-35 วินาที`;
+            flowIndicator.className = "text-[10px] font-black px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/30";
+            flowIndicator.innerText = "⏱ SLOW SHOT";
+            renderedFlowBadge.className = "px-1.5 py-0.5 rounded font-bold text-[10px] uppercase bg-rose-500/10 text-rose-600 dark:text-rose-400";
+            renderedFlowBadge.innerText = `${tVal}s`;
+          } else {
+            flowStatus = "NORMAL";
+            flowText = `เวลาสกัดยอดเยี่ยม 🏆 (${tVal} วินาที) อยู่ในกรอบสมบูรณ์ของ Espresso`;
+            flowIndicator.className = "text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30";
+            flowIndicator.innerText = "⏱ PERFECT FLOW";
+            renderedFlowBadge.className = "px-1.5 py-0.5 rounded font-bold text-[10px] uppercase bg-emerald-500/10 text-emerald-600 dark:text-emerald-400";
+            renderedFlowBadge.innerText = `${tVal}s`;
+          }
+        } else {
+          if (tVal < 120) {
+            flowStatus = "FAST";
+            flowText = `ดริปไหลโจ๊กเร็วไป 🏃‍♂️ (${tVal} วินาที / 2:00 นาที) น้ำไม่มีเวลาดึงรสชาติที่ดีออกมา`;
+            flowIndicator.className = "text-[10px] font-black px-2 py-0.5 rounded-full bg-yellow-500/10 text-yellow-600 dark:text-yellow-400 border border-yellow-500/30";
+            flowIndicator.innerText = "⏱ FAST FLOW";
+            renderedFlowBadge.className = "px-1.5 py-0.5 rounded font-bold text-[10px] uppercase bg-yellow-500/10 text-yellow-600 dark:text-yellow-400";
+            renderedFlowBadge.innerText = `${Math.floor(tVal/60)}:${(tVal%60).toString().padStart(2, '0')}`;
+          } else if (tVal > 225) {
+            flowStatus = "SLOW";
+            flowText = `กระดาษกรองตันหรือเทช้าเกิ๊น 🐢 (${tVal} วินาที / 3:45 นาที) เสี่ยงแช่เบียร์กาแฟนานจนขมฝาด`;
+            flowIndicator.className = "text-[10px] font-black px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/30";
+            flowIndicator.innerText = "⏱ CLOGGED/SLOW";
+            renderedFlowBadge.className = "px-1.5 py-0.5 rounded font-bold text-[10px] uppercase bg-rose-500/10 text-rose-600 dark:text-rose-400";
+            renderedFlowBadge.innerText = `${Math.floor(tVal/60)}:${(tVal%60).toString().padStart(2, '0')}`;
+          } else {
+            flowStatus = "NORMAL";
+            flowText = `เวลาหน้ากระดาษกรองผ่านเกณฑ์ 🏆 (${tVal} วินาที)`;
+            flowIndicator.className = "text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30";
+            flowIndicator.innerText = "⏱ PERFECT FLOW";
+            renderedFlowBadge.className = "px-1.5 py-0.5 rounded font-bold text-[10px] uppercase bg-emerald-500/10 text-emerald-600 dark:text-emerald-400";
+            renderedFlowBadge.innerText = `${Math.floor(tVal/60)}:${(tVal%60).toString().padStart(2, '0')}`;
+          }
+        }
+        flowAssessmentText.innerText = flowText;
+      } else {
+        flowIndicator.classList.add('hidden');
+        flowAssessmentBox.classList.add('hidden');
+        renderedFlowBadge.classList.add('hidden');
+      }
+
+      let targetTdsMin = method === 'Espresso' ? 8.0 : 1.15;
+      let targetTdsMax = method === 'Espresso' ? 12.0 : 1.45;
+      let tdsStatus = "NORMAL";
+      let tdsAssessmentMsg = `TDS อยู่ในเกณฑ์แนะนำ (${targetTdsMin}-${targetTdsMax}%) รสน้ำกลมกล่อมดี ✨`;
+      let tdsAssessmentClass = "text-emerald-600 dark:text-emerald-400";
+
+      if (finalTds < targetTdsMin) {
+        tdsStatus = "UNDER-TDS";
+        tdsAssessmentMsg = `TDS ต่ำกว่ามาตรฐาน (${targetTdsMin}%+) บอดี้เบาบาง ดื่มแล้วจืดไปหน่อย 🥛`;
+        tdsAssessmentClass = "text-yellow-600 dark:text-yellow-400";
+      } else if (finalTds > targetTdsMax) {
+        tdsStatus = "OVER-TDS";
+        tdsAssessmentMsg = `TDS สูงเกินเกณฑ์ (${targetTdsMax}%-) ช็อกโกแลตเข้มหนาทึบจนมองไม่เห็นความคลีน 🍫`;
+        tdsAssessmentClass = "text-rose-600 dark:text-rose-400";
+      }
+
+      tdsAssessmentStatus.innerText = tdsStatus;
+      tdsAssessmentStatus.className = `text-[10px] font-black ${tdsAssessmentClass}`;
+      tdsAssessmentText.innerText = tdsAssessmentMsg;
+
+      let actions = [];
+      let analogy = "";
+      let themeBg = "";
+      let glowBg = "";
+      let badgeClass = "";
+      let badgeText = "";
+
+      // ต่ำกว่าเกณฑ์มาตรฐาน (Under < 18%)
+      if (ey < 18.0) {
+        themeBg = "border-yellow-500/30 bg-white dark:bg-neutral-900";
+        glowBg = "absolute inset-0 bg-yellow-500/10 filter blur-3xl pointer-events-none transition-all duration-300";
+        badgeClass = "bg-yellow-500/10 text-yellow-600 dark:text-yellow-400 border-yellow-500/30";
+        badgeText = "Under-extracted (สกัดน้อยเกินไป 🍋)";
+        
+        if (flowStatus === "FAST") {
+          analogy = "🏃‍♂️ บอสติดสปีดวิ่งหนีทัน! ช็อตไหลเร็วเป็นท่อประปาแตก น้ำผ่านช่องว่างระหว่างกาแฟไวมาก สารสกัดออกมาไม่ทัน กาแฟเลยเปรี้ยวสว่างจ้า ทิ้งกลิ่นซีดและจืดจางไว้ข้างหลัง";
+        } else {
+          analogy = "⚔️ พลังดาเมจต่ำเตี้ย! ดึงรสอร่อยออกมาได้ไม่สุด รสเปรี้ยวโดดพุ่งเข้าปากโดยไร้รสหวานมาคอยคุมสมดุล";
+        }
+
+        if (flowStatus === "FAST") {
+          actions.push({
+            bold: "ปรับบดละเอียดขึ้นมากๆ (Grind Much Finer) 🧂",
+            desc: "เพื่ออุดรูรั่วไม่ให้น้ำไหลผ่านไวเกินไป และดึงเวลาสกัดกลับเข้ามาในเกณฑ์มาตรฐาน"
+          });
+        } else {
+          actions.push({
+            bold: "ปรับบดละเอียดขึ้น (Grind Finer) 🧂",
+            desc: "เพิ่มพื้นที่หน้าสัมผัสเมล็ดกาแฟให้น้ำซึมและสกัดรสชาติเข้มข้นได้ดีขึ้น"
+          });
+        }
+
+        if (roast === 'Light') {
+          actions.push({
+            bold: "เร่งอุณหภูมิน้ำขึ้น 94-96°C 🌡️",
+            desc: "คั่วอ่อนหนาแน่นสกัดยาก ต้องลวกน้ำให้เดือดแรงขึ้นเพื่อละลายสารน้ำตาล"
+          });
+        }
+
+        if (flowStatus !== "FAST" && method === "Filter") {
+          actions.push({
+            bold: "ใช้เทคนิค Pulse Pour คุมน้ำสกัด 🌀",
+            desc: "แบ่งการเทน้ำเป็น 4-5 รอบเพื่อเพิ่มเวลาการแช่น้ำให้นานขึ้นดึงความหวานคืนมา"
+          });
+        }
+
+        if (method === 'Espresso') {
+          if (flowStatus === "FAST") {
+            actions.push({
+              bold: "เพิ่ม Dose หรือ แทมป์ให้เสมอกัน 🧱",
+              desc: "เพื่อสกัดหน้าแรงดันให้คงที่ ไม่สร้างโพรงน้ำเซาะช่องชง"
+            });
+          } else {
+            actions.push({
+              bold: "ยืดปริมาณ Yield หรืออัตราส่วนเพิ่ม 📈",
+              desc: "ขยับสูตรจาก 1:2 เป็น 1:2.5 เพื่อปล่อยให้น้ำดึงความหวานท้ายช็อตออกมาเพิ่ม"
+            });
+          }
+        }
+
+      // ช่วงเกณฑ์สกัดในอุดมคติ (Ideal Range 18% - 22%)
+      } else if (ey >= 18.0 && ey <= 22.0) {
+        themeBg = "border-espresso-olive/50 bg-white dark:bg-neutral-900";
+        glowBg = "absolute inset-0 bg-espresso-cream/10 filter blur-3xl pointer-events-none transition-all duration-300";
+        badgeClass = "bg-espresso-dark/10 dark:bg-espresso-dark/30 text-espresso-warm dark:text-espresso-cream border-stone-200 dark:border-espresso-warm/40";
+        badgeText = "Ideal Extraction (สกัดสมบูรณ์แบบ 🏆)";
+
+        if (flowStatus === "FAST") {
+          analogy = "⚡ เทคนิคสายหลบลีก! ช็อตไหลไวแต่สกัดได้บาลานซ์ แปลว่าบดมาได้สมบูรณ์หรือเมล็ดสกัดสารง่ายมาก ได้บอดี้แนวสว่างที่สวยงามดี";
+        } else if (flowStatus === "SLOW") {
+          analogy = "🐢 ดึงเชิงชนะวิกฤต! ช็อตไหลช้าเฉียดตายแต่สกัดบาลานซ์ บอดี้รอบนี้จะเข้มข้นหนึบหนับแต่อยู่ในเกณฑ์ปลอดภัยไม่ขมฝาดคอ";
+        } else {
+          analogy = "🏆 การสกัดทองคำระดับแชมป์โลก! ทุกอย่างลงตัว บอดี้ชัดเจน ผลไม้มาครบรสเปรี้ยวอมหวาน หอมตลบอบอวล คลีนยาวสะกดจิตใจ";
+        }
+
+        actions.push({
+          bold: "จดบันทึกและล็อกค่าพวกนี้ไว้เลย! 📝",
+          desc: "รอบนี้คือสัดส่วนสวรรค์ของเมล็ดถุงนี้ รักษาความเสถียรของความร้อนและน้ำไว้เพื่อรอบต่อๆ ไป"
+        });
+
+      // สูงเกินเกณฑ์สกัดเกรียมขม (Over > 22%)
+      } else {
+        themeBg = "border-rose-500/30 bg-white dark:bg-neutral-900";
+        glowBg = "absolute inset-0 bg-rose-500/10 filter blur-3xl pointer-events-none transition-all duration-300";
+        badgeClass = "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30";
+        badgeText = "Over-extracted (สกัดเค้นมากเกินไป ☠️)";
+
+        if (flowStatus === "SLOW") {
+          analogy = "☠️ กระบอกสูบระเบิด / ช็อตตันสนิท! กาแฟแช่น้ำนานเกินไปจนสลายสารอินทรีย์กลุ่มล่างๆ ดึงเอาสารแห้งและคาร์บอนขมเกรียมเกรดต่ำสุดพ่นใส่ถ้วยกาแฟ";
+        } else {
+          analogy = "🔥 เค้นดาเมจทิ่มแทงตัวเอง! สารละลายมากเกินขอบเขต รสชาติตันไปด้วยความขม ฝาด คอแห้งผาก ไม่หลงเหลือความสดชื่นของผลไม้";
+        }
+
+        if (flowStatus === "SLOW") {
+          actions.push({
+            bold: "ปรับบดหยาบขึ้นด่วนจี๋ (Grind Coarser) 🌊",
+            desc: "แก้สปริงไหลช้าทันที เพื่อปลดปล่อยให้น้ำผ่านได้ตามกำหนดเวลาไหลไม่กักตัว"
+          });
+        } else {
+          actions.push({
+            bold: "ปรับบดหยาบขึ้นนิดหน่อย 🌊",
+            desc: "ลดพื้นที่ผิวหน้าสัมผัสเพื่อหลีกเลี่ยงการโดนน้ำดูดสารรสขมเกรียมออกมามากเกินไป"
+          });
+        }
+
+        if (roast === 'Dark') {
+          actions.push({
+            bold: "ดรอปอุณหภูมิน้ำลงต่ำ 🌡️",
+            desc: "เมล็ดคั่วเข้มคาร์บอนขมไว ปรับความร้อนน้ำลงมาที่ 89-91°C จะปลอดภัยจากการสกัดสารไหม้"
+          });
+        }
+
+        if (method === 'Filter' && flowStatus === "SLOW") {
+          actions.push({
+            bold: "ลดแรงรบกวนน้ำ (Agitation / Stirring) 🌀",
+            desc: "การคนดริปเปอร์หรือวนน้ำแรงจัดจะทำให้เศษผงแป้งกาแฟอุดตันรูกระดาษกรองได้ง่ายขึ้น"
+          });
+        }
+
+        if (method === 'Espresso') {
+          actions.push({
+            bold: "ลดปริมาณ Yield หรือตัดช็อตสั้นลง (Ristretto) 📉",
+            desc: "ลดสัดส่วนน้ำสกัดเพื่อหลบหลีกรสขมท้ายช็อตแสนเศร้าใจ"
+          });
+        }
+      }
+
+      resultCard.className = `bg-white dark:bg-neutral-900 border ${themeBg} rounded-2xl p-5 shadow-sm dark:shadow-2xl flex flex-col items-center justify-center relative overflow-hidden transition-all duration-300 min-h-[160px]`;
+      glowEffect.className = glowBg;
+      eyBadge.className = `mt-3 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider border ${badgeClass}`;
+      eyBadge.innerText = badgeText;
+      gameAnalogy.innerText = analogy;
+
+      actionList.innerHTML = "";
+      actions.forEach((act, idx) => {
+        const li = document.createElement('li');
+        li.className = "flex gap-2.5 items-start bg-stone-100 dark:bg-neutral-950 p-2.5 rounded-xl border border-stone-200/60 dark:border-neutral-850";
+        li.innerHTML = `
+          <span class="text-espresso-warm dark:text-espresso-cream font-bold text-xs bg-espresso-dark/10 dark:bg-espresso-dark/40 px-2 py-0.5 rounded border border-espresso-warm/20 dark:border-espresso-warm/30 mt-0.5">${idx + 1}</span>
+          <div>
+            <strong class="text-stone-900 dark:text-neutral-100 block text-xs font-bold uppercase tracking-wide text-espresso-warm dark:text-espresso-cream">${act.bold}</strong>
+            <span class="text-xs text-stone-600 dark:text-neutral-400 leading-relaxed">${act.desc}</span>
+          </div>
+        `;
+        actionList.appendChild(li);
+      });
+    }
+
+    // ลงทะเบียนดักจับความเคลื่อนไหวของฟิลด์ข้อมูลต่าง ๆ
+    [dose, yieldInput, brewTime, concentration].forEach(elem => {
+      elem.addEventListener('input', calculateEverything);
+      elem.addEventListener('change', calculateEverything);
+    });
+
+    // ดักจับเมื่อเปลี่ยนรูปแบบวิธีชงเพื่อซิงก์พารามิเตอร์อัตโนมัติ
+    brewMethod.addEventListener('change', handleBrewMethodChange);
+
+    window.onload = function() {
+      // ตั้งค่าเป็นพรีเซตเอสเพรสโซคั่วอ่อนเริ่มต้นแทนดริป
+      applyPreset('espresso-light');
+      updateEspressoGuide();
+      updateDripGuide();
+    };
+
+    // Service Worker Registration
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./service-worker.js')
+          .then(reg => console.log('Service Worker registered', reg))
+          .catch(err => console.error('Service Worker registration failed', err));
+      });
+    }
+  </script>
+</body>
+</html>
